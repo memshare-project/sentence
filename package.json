@@ -1,6 +1,6 @@
 {
   "name": "@memshare/sentence",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "多语言句子结构展示。",
   "license": "MIT",
   "files": [
