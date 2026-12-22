@@ -12,3 +12,8 @@ body {
   height: 100vh;
   width: 100%;
 }
+
+/* 保留键盘导航聚焦环，去除鼠标点击触发的浏览器默认聚焦框 */
+:focus:not(:focus-visible) {
+  outline: none;
+}

@@ -6,6 +6,7 @@ import { colors, tabBar } from "@/theme";
 
 const LABELS: Record<string, string> = {
   Home: "首页",
+  Highlight: "高亮",
   Playground: "广场",
   Settings: "设置",
 };

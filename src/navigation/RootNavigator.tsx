@@ -3,6 +3,7 @@ import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
 
 import { mediaById } from "@/data/media";
+import { HighlightStyleScreen } from "@/screens/HighlightStyleScreen";
 import { MediaDetailScreen } from "@/screens/MediaDetailScreen";
 import { MediaListScreen } from "@/screens/MediaListScreen";
 import { PlaygroundScreen } from "@/screens/PlaygroundScreen";
@@ -107,6 +108,11 @@ export function RootNavigator() {
         screenOptions={{ headerShown: false }}
       >
         <Tabs.Screen name="Home" component={HomeNavigator} options={{ title: "首页" }} />
+        <Tabs.Screen
+          name="Highlight"
+          component={HighlightStyleScreen}
+          options={{ title: "高亮" }}
+        />
         <Tabs.Screen
           name="Playground"
           component={PlaygroundNavigator}

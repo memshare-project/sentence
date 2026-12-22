@@ -15,6 +15,7 @@ export type SettingsStackParamList = {
 
 export type RootTabParamList = {
   Home: undefined;
+  Highlight: undefined;
   Playground: undefined;
   Settings: undefined;
 };
