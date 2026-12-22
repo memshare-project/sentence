@@ -6,7 +6,7 @@
 
 依赖版本与 `/Users/travzhang/github.com/memshare-project/app/package.json` 对齐。
 
-推到 `main` 会发布 npm 包。同一版本已存在则跳过。
+推到 `main` 会在组织自托管 Windows（`self-hosted` / `Windows` / `X64`）上发布 npm 包。同一版本已存在则跳过。
 
 # 语言
 

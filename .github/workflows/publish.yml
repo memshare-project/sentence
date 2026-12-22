@@ -1,9 +1,17 @@
 # main 一有推送就发布 @memshare/sentence。同一版本已经在 npm 上则跳过。
+# 自托管 Win：DESKTOP-2IOD6C6，标签 self-hosted + Windows + X64。
+# 构建目录：C:\b\sentence（短路径）。步骤默认走 Git Bash，避免 PATH 上的 WSL bash。
+# Python：C:\b\Python（含 python3.exe）。Node 用本机已安装的版本（>= 20），job 里不另装运行时。
+# 发布用密钥 NPM_TOKEN。
 name: Publish
 
 on:
   push:
     branches: [main]
+
+concurrency:
+  group: publish-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -11,31 +19,82 @@ permissions:
 jobs:
   publish:
     name: 发布到 npm
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: true
+      NODE_OPTIONS: "--dns-result-order=ipv4first"
+      TMPDIR: C:/b/tmp
+      TEMP: C:/b/tmp
+      TMP: C:/b/tmp
+      CI_REPO_ROOT: C:/b/sentence
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 让后续 bash 走 Git Bash
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $gitBin = "C:\Program Files\Git\bin"
+          $gitUsr = "C:\Program Files\Git\usr\bin"
+          $pythonHome = "C:\b\Python"
+          if (-not (Test-Path "$gitBin\bash.exe")) { Write-Error "找不到 Git Bash: $gitBin\bash.exe" }
+          if (-not (Test-Path "$pythonHome\python3.exe")) { Write-Error "找不到 python3: $pythonHome\python3.exe" }
+          Add-Content -Path $env:GITHUB_PATH -Value $pythonHome
+          Add-Content -Path $env:GITHUB_PATH -Value "$pythonHome\Scripts"
+          Add-Content -Path $env:GITHUB_PATH -Value $gitBin
+          Add-Content -Path $env:GITHUB_PATH -Value $gitUsr
+
+      - name: 复制到短路径 C:\b\sentence
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+        working-directory: ${{ github.workspace }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $src = (Resolve-Path $env:GITHUB_WORKSPACE).Path
+          $dest = "C:\b\sentence"
+          foreach ($dir in @("C:\b", "C:\b\tmp")) {
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          }
+          if ($src -ne $dest) {
+            if (Test-Path $dest) {
+              cmd /c "rmdir /s /q `"\\?\$dest`""
+            }
+            New-Item -ItemType Directory -Force -Path $dest | Out-Null
+            & robocopy $src $dest /MIR /MT:8 /NFL /NDL /NJH /NJS /NP
+            if ($LASTEXITCODE -ge 8) { Write-Error "robocopy exit $LASTEXITCODE" }
+          }
+          Write-Host "CI_REPO_ROOT=$dest (was $src)"
+          exit 0
+
+      - name: 检查本机 Node.js
+        working-directory: C:\b\sentence
+        run: |
+          set -euo pipefail
+          command -v node >/dev/null
+          [[ "$(node -p "process.versions.node.split('.')[0]")" -ge 20 ]]
 
       - name: 安装 pnpm
         uses: pnpm/action-setup@v4
 
-      - name: 安装 Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-          cache: pnpm
-
       - name: 安装依赖
+        working-directory: C:\b\sentence
         run: pnpm install --frozen-lockfile
 
       - name: 类型检查
+        working-directory: C:\b\sentence
         run: pnpm typecheck
 
       - name: 已发布则跳过
         id: check
+        working-directory: C:\b\sentence
         run: |
+          set -euo pipefail
           version=$(node -p "require('./package.json').version")
           if npm view "@memshare/sentence@${version}" version >/dev/null 2>&1; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -46,6 +105,19 @@ jobs:
 
       - name: 发布
         if: steps.check.outputs.skip != 'true'
-        run: pnpm publish --access public --no-git-checks
+        working-directory: C:\b\sentence
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NODE_AUTH_TOKEN}" ]]; then
+            echo "缺少 NPM_TOKEN。"
+            exit 1
+          fi
+          npmrc="$(mktemp)"
+          printf '%s\n' \
+            'registry=https://registry.npmjs.org/' \
+            '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' \
+            > "${npmrc}"
+          export NPM_CONFIG_USERCONFIG="${npmrc}"
+          pnpm publish --access public --no-git-checks
